@@ -1,0 +1,47 @@
+name: Tablet Dock Play bundle check
+
+on:
+  push:
+    branches: [tablet-dock-play-prep]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tablet-dock-play-prep
+  cancel-in-progress: true
+
+jobs:
+  build-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build unsigned Android 16 App Bundle
+        run: gradle bundleRelease --stacktrace -PappVersionCode="$GITHUB_RUN_NUMBER" -PappVersionName=0.1.0
+      - name: Verify bundle structure and keep it unsigned
+        run: |
+          set -euo pipefail
+          AAB="$(find app/build/outputs/bundle/release -type f -name '*.aab' -print -quit)"
+          test -n "$AAB"
+          unzip -Z1 "$AAB" > /tmp/tablet-dock-bundle-files.txt
+          grep -Fx 'base/manifest/AndroidManifest.xml' /tmp/tablet-dock-bundle-files.txt
+          if grep -Ei '^META-INF/[^/]+\.(RSA|DSA|EC|SF)$' /tmp/tablet-dock-bundle-files.txt; then
+            echo "Prep artifact must not use any signing key."
+            exit 1
+          fi
+          mkdir -p play-prep
+          cp "$AAB" play-prep/TabletDock-unsigned-do-not-upload.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TabletDock-unsigned-play-prep
+          path: play-prep/TabletDock-unsigned-do-not-upload.aab
+          if-no-files-found: error
+          retention-days: 14
