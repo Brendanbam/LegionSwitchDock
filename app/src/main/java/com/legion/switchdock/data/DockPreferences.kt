@@ -10,7 +10,7 @@ class DockPreferences(private val context: Context) {
         context.getSharedPreferences("legion_switch_dock_prefs", Context.MODE_PRIVATE)
 
     var isServiceEnabled: Boolean
-        get() = prefs.getBoolean(KEY_SERVICE_ENABLED, true)
+        get() = prefs.getBoolean(KEY_SERVICE_ENABLED, !context.packageName.endsWith(".preview"))
         set(value) = prefs.edit().putBoolean(KEY_SERVICE_ENABLED, value).apply()
 
     var autoLaunchOnDock: Boolean
