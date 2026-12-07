@@ -1,4 +1,5 @@
 <resources>
-    <string name="app_name">Legion Switch Dock</string>
-    <string name="accessibility_service_desc">Returns to Legion Switch TV Hub when closing an app or pressing the controller Guide/Home button while docked.</string>
+    <string name="app_name">Tablet Dock</string>
+    <string name="accessibility_service_desc">Returns to Tablet Dock’s TV hub when closing an app or pressing the controller Guide/Home button while docked.</string>
+    <string name="dock_notification_channel">Tablet Dock monitoring</string>
 </resources>
