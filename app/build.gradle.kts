@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.legion.switchdock"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.legion.switchdock"
+        applicationId = "com.brendanbam.tabletdock"
         minSdk = 33
-        targetSdk = 35
+        targetSdk = 36
         // CI passes -PappVersionCode=<run number> so every build is a newer version (needed for Obtainium updates)
         val ciVersionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
         versionCode = ciVersionCode
