@@ -346,7 +346,7 @@ class DockMonitorService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Legion Switch Dock Monitor",
+            getString(com.legion.switchdock.R.string.dock_notification_channel),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
             description = "Detects USB-C / HDMI TV connections to launch the Switch-style TV Hub"
@@ -365,7 +365,7 @@ class DockMonitorService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-            .setContentTitle("Legion Switch Dock")
+            .setContentTitle(getString(com.legion.switchdock.R.string.app_name))
             .setContentText(statusText)
             .setContentIntent(openIntent)
             .setOngoing(true)
