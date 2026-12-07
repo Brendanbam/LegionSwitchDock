@@ -44,7 +44,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeMute
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.ViewInAr
@@ -73,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -305,28 +305,26 @@ private fun CompanionRoot(
         }
     }
 
-    fun launchHubAndDim(requestedDisplayId: Int, dimTablet: Boolean) {
-        val liveExternalId = ExternalDisplayHelper.findExternalDisplay(context)?.displayId
-        val actualTargetId = if (requestedDisplayId != Display.DEFAULT_DISPLAY) {
-            requestedDisplayId
-        } else {
-            liveExternalId ?: Display.DEFAULT_DISPLAY
-        }
-        if (dimTablet) {
-            onEnterBlackout()
-        }
+    fun openDockHub(dimTablet: Boolean) {
+        val target = ExternalDisplayHelper.findExternalDisplay(context)
+        externalDisplay = target
+        if (target == null) return
+
         val tvIntent = Intent(context, TvHubActivity::class.java).apply {
-            putExtra(TvHubActivity.EXTRA_DISPLAY_ID, actualTargetId)
+            putExtra(TvHubActivity.EXTRA_DISPLAY_ID, target.displayId)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         }
-        ExternalDisplayHelper.launchIntentOnDisplay(context, tvIntent, actualTargetId)
-        if (actualTargetId != Display.DEFAULT_DISPLAY) {
+        val launched = ExternalDisplayHelper.launchIntentOnDisplay(context, tvIntent, target.displayId)
+        if (launched && dimTablet) {
+            onEnterBlackout()
             mainHandler.postDelayed({
-                val followUpIntent = Intent(context, TvHubActivity::class.java).apply {
-                    putExtra(TvHubActivity.EXTRA_DISPLAY_ID, actualTargetId)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                if (ExternalDisplayHelper.findExternalDisplay(context)?.displayId == target.displayId) {
+                    val followUpIntent = Intent(context, TvHubActivity::class.java).apply {
+                        putExtra(TvHubActivity.EXTRA_DISPLAY_ID, target.displayId)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    }
+                    ExternalDisplayHelper.launchIntentOnDisplay(context, followUpIntent, target.displayId)
                 }
-                ExternalDisplayHelper.launchIntentOnDisplay(context, followUpIntent, actualTargetId)
             }, 220L)
         }
     }
@@ -334,10 +332,7 @@ private fun CompanionRoot(
     if (showDockedMode) {
         DockedBlackoutRemoteScreen(
             displayInfo = externalDisplay,
-            onFocusTvHub = {
-                val targetId = externalDisplay?.displayId ?: Display.DEFAULT_DISPLAY
-                launchHubAndDim(targetId, dimTablet = true)
-            },
+            onFocusTvHub = { openDockHub(dimTablet = true) },
             onExitBlackout = onExitBlackout
         )
     } else {
@@ -487,12 +482,10 @@ private fun CompanionRoot(
                     ExternalDisplayHelper.launchIntentOnDisplay(context, tvIntent, ext.displayId)
                 }
             },
-            onLaunchTvHub = { targetId ->
-                val liveExt = ExternalDisplayHelper.findExternalDisplay(context)
-                val shouldDim = (targetId != Display.DEFAULT_DISPLAY) || (liveExt != null)
-                launchHubAndDim(targetId, dimTablet = shouldDim)
-            },
-            onDimTablet = onEnterBlackout
+            onLaunchTvHub = { openDockHub(dimTablet = blackoutTablet) },
+            onDimTablet = {
+                if (ExternalDisplayHelper.findExternalDisplay(context) != null) onEnterBlackout()
+            }
         )
     }
 }
@@ -735,7 +728,7 @@ private fun SetupDashboardScreen(
     onRequestShizuku: () -> Unit,
     preferredModeKey: String,
     onSelectDisplayMode: (ExternalDisplayMode) -> Unit,
-    onLaunchTvHub: (Int) -> Unit,
+    onLaunchTvHub: () -> Unit,
     onDimTablet: () -> Unit
 ) {
     val activeTheme = HubTheme.fromId(selectedThemeId)
@@ -772,7 +765,7 @@ private fun SetupDashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Legion Switch Dock",
+                            text = stringResource(R.string.app_name),
                             color = Color(0xFFF3F5F8),
                             fontSize = 24.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -799,7 +792,7 @@ private fun SetupDashboardScreen(
                         }
                     }
                     Text(
-                        text = "Plug USB-C into TV or XR glasses for instant console mode",
+                        text = "Plug USB-C into TV or XR glasses to open the dock hub",
                         color = Color(0xFF94A0B8),
                         fontSize = 13.sp
                     )
@@ -807,10 +800,8 @@ private fun SetupDashboardScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
-                        onClick = {
-                            val targetId = externalDisplay?.displayId ?: Display.DEFAULT_DISPLAY
-                            onLaunchTvHub(targetId)
-                        },
+                        onClick = onLaunchTvHub,
+                        enabled = externalDisplay != null,
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = accent)
                     ) {
@@ -824,21 +815,11 @@ private fun SetupDashboardScreen(
                     }
                     OutlinedButton(
                         onClick = onDimTablet,
+                        enabled = externalDisplay != null,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, Color(0xFF263042))
                     ) {
                         Text("Dim Tablet", color = Color(0xFFF3F5F8))
-                    }
-                    if (externalDisplay != null) {
-                        OutlinedButton(
-                            onClick = { onLaunchTvHub(Display.DEFAULT_DISPLAY) },
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, Color(0xFF263042))
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color(0xFFF3F5F8))
-                            Spacer(Modifier.size(4.dp))
-                            Text("Preview Hub", color = Color(0xFFF3F5F8))
-                        }
                     }
                 }
             }
@@ -862,7 +843,7 @@ private fun SetupDashboardScreen(
                 val how = if (externalDisplay.profileAutoDetected) "auto-detected" else "set manually"
                 "${externalDisplay.profile.label} Connected ($how): ${externalDisplay.name} (${externalDisplay.summary})"
             } else {
-                "Undocked (or in Mirror Mode) — Tap 'Preview Hub' above for Full-Screen Mirror Mode!"
+                "No independent external display detected. Connect a compatible USB-C video dock and choose extended display mode if your tablet offers it."
             }
             Text(text = statusText, color = statusColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
 
@@ -1016,7 +997,7 @@ private fun SetupDashboardScreen(
             )
             ToggleRow(
                 title = "Blackout Tablet Screen When Docked",
-                subtitle = "Dims the Y700 screen to pure black with a tap-to-reveal remote",
+                subtitle = "Dims the tablet screen to pure black with a tap-to-reveal remote",
                 checked = blackoutTablet,
                 accent = accent,
                 onCheckedChange = onToggleBlackout
@@ -1109,7 +1090,7 @@ private fun SetupDashboardScreen(
             }
         }
 
-        // Y700 Battery & Thermal Protection
+        // Battery & Thermal Protection
         SectionCard(title = "Y700 Battery & Thermal Protection", accent = accent) {
             val chargeText = if (health.isCharging) "Charging (${health.wattsEstimate}W)" else "Discharging"
             Text(
