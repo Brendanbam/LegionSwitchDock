@@ -33,6 +33,9 @@ android {
 
     buildTypes {
         debug {
+            if (project.hasProperty("tabletDockPreview")) {
+                applicationIdSuffix = ".preview"
+            }
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
