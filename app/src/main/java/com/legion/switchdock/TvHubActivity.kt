@@ -114,6 +114,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.legion.switchdock.billing.BillingManager
 import com.legion.switchdock.bluetooth.BluetoothHub
 import com.legion.switchdock.bluetooth.BluetoothPanel
 import com.legion.switchdock.data.AppEntry
@@ -180,6 +181,14 @@ class TvHubActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!BillingManager.hasAccessSync(this)) {
+            val unlockIntent = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            ExternalDisplayHelper.launchIntentOnDisplay(this, unlockIntent, Display.DEFAULT_DISPLAY)
+            finish()
+            return
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         hideSystemBars()
 

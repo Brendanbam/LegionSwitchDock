@@ -29,6 +29,15 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        val ksPath = (project.findProperty("playKeystorePath") as String?) ?: System.getenv("PLAY_KEYSTORE_PATH")
+        if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+            create("release") {
+                storeFile = file(ksPath)
+                storePassword = (project.findProperty("playKeystorePassword") as String?) ?: System.getenv("PLAY_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = (project.findProperty("playKeyAlias") as String?) ?: System.getenv("PLAY_KEY_ALIAS") ?: ""
+                keyPassword = (project.findProperty("playKeyPassword") as String?) ?: System.getenv("PLAY_KEY_PASSWORD") ?: ""
+            }
+        }
     }
 
     buildTypes {
@@ -39,6 +48,7 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -78,4 +88,7 @@ dependencies {
     // Optional Shizuku integration for advanced display/backlight/task control
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+
+    // Google Play Billing for one-time full app unlock after 3-day free trial
+    implementation("com.android.billingclient:billing-ktx:7.1.1")
 }

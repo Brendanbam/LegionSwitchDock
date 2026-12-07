@@ -143,6 +143,14 @@ class DockPreferences(private val context: Context) {
         get() = prefs.getBoolean(KEY_GLASSES_BATTERY_WARNING, true)
         set(value) = prefs.edit().putBoolean(KEY_GLASSES_BATTERY_WARNING, value).apply()
 
+    var trialStartedAtMs: Long
+        get() = prefs.getLong(KEY_TRIAL_STARTED_AT_MS, 0L)
+        set(value) = prefs.edit().putLong(KEY_TRIAL_STARTED_AT_MS, value).apply()
+
+    var isProUnlocked: Boolean
+        get() = prefs.getBoolean(KEY_PRO_UNLOCKED, false)
+        set(value) = prefs.edit().putBoolean(KEY_PRO_UNLOCKED, value).apply()
+
     fun hasInitializedPins(profile: DisplayProfile = activeProfile): Boolean =
         prefs.getBoolean(profileKey(KEY_PINS_INITIALIZED, profile), false)
 
@@ -210,5 +218,7 @@ class DockPreferences(private val context: Context) {
         private const val KEY_GLASSES_SCREEN_SIZE = "glasses_screen_size_pct"
         val GLASSES_SCREEN_SIZES = listOf(100, 90, 80, 70, 60)
         private const val KEY_GLASSES_BATTERY_WARNING = "glasses_battery_warning"
+        private const val KEY_TRIAL_STARTED_AT_MS = "trial_started_at_ms"
+        private const val KEY_PRO_UNLOCKED = "pro_unlocked"
     }
 }

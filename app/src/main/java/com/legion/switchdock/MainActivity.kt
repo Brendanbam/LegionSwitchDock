@@ -79,6 +79,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.legion.switchdock.billing.AccessState
+import com.legion.switchdock.billing.BillingManager
+import com.legion.switchdock.billing.TrialStatusBanner
+import com.legion.switchdock.billing.UnlockPaywallScreen
 import com.legion.switchdock.data.AppEntry
 import com.legion.switchdock.data.AppRepository
 import com.legion.switchdock.data.DockHealthMonitor
@@ -119,8 +123,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        BillingManager.init(this)
+
         val prefs = DockPreferences(this)
-        if (prefs.isServiceEnabled) {
+        if (prefs.isServiceEnabled && BillingManager.hasAccessSync(this)) {
             DockMonitorService.start(this)
         }
 
@@ -128,7 +134,7 @@ class MainActivity : ComponentActivity() {
         // redirect straight to TvHubActivity on the TV and close MainActivity on the TV so the portrait
         // blackout remote never appears on the TV!
         val currentDisplayId = display?.displayId ?: Display.DEFAULT_DISPLAY
-        if (currentDisplayId != Display.DEFAULT_DISPLAY) {
+        if (currentDisplayId != Display.DEFAULT_DISPLAY && BillingManager.hasAccessSync(this)) {
             val tvIntent = Intent(this, TvHubActivity::class.java).apply {
                 putExtra(TvHubActivity.EXTRA_DISPLAY_ID, currentDisplayId)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -186,6 +192,11 @@ class MainActivity : ComponentActivity() {
         return super.dispatchGenericMotionEvent(event)
     }
 
+    override fun onResume() {
+        super.onResume()
+        BillingManager.refresh(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_DOCKED_MODE, false)) {
@@ -218,6 +229,8 @@ private fun CompanionRoot(
     onExitBlackout: () -> Unit
 ) {
     val context = LocalContext.current
+    val activity = context as? ComponentActivity
+    val accessState by BillingManager.state.collectAsState()
     val prefs = remember { DockPreferences(context) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
@@ -295,7 +308,7 @@ private fun CompanionRoot(
         }
     }
 
-    val showDockedMode = forceDockedBlackout
+    val showDockedMode = forceDockedBlackout && accessState.hasAccess
 
     LaunchedEffect(showDockedMode) {
         if (showDockedMode) {
@@ -329,7 +342,13 @@ private fun CompanionRoot(
         }
     }
 
-    if (showDockedMode) {
+    if (!accessState.hasAccess) {
+        UnlockPaywallScreen(
+            state = accessState,
+            onUnlockClick = { activity?.let { BillingManager.launchUnlockPurchase(it) } },
+            onRestoreClick = { BillingManager.restorePurchases(context) }
+        )
+    } else if (showDockedMode) {
         DockedBlackoutRemoteScreen(
             displayInfo = externalDisplay,
             onFocusTvHub = { openDockHub(dimTablet = true) },
@@ -337,6 +356,9 @@ private fun CompanionRoot(
         )
     } else {
         SetupDashboardScreen(
+            accessState = accessState,
+            onUnlockClick = { activity?.let { BillingManager.launchUnlockPurchase(it) } },
+            onRestoreClick = { BillingManager.restorePurchases(context) },
             externalDisplay = externalDisplay,
             health = health,
             pinnedApps = pinnedApps,
@@ -687,6 +709,9 @@ private fun DockedBlackoutRemoteScreen(
 
 @Composable
 private fun SetupDashboardScreen(
+    accessState: AccessState,
+    onUnlockClick: () -> Unit,
+    onRestoreClick: () -> Unit,
     externalDisplay: ExternalDisplayInfo?,
     health: DockHealthSnapshot,
     pinnedApps: List<AppEntry>,
@@ -742,6 +767,14 @@ private fun SetupDashboardScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (!accessState.isUnlocked) {
+            TrialStatusBanner(
+                state = accessState,
+                onUnlockClick = onUnlockClick,
+                onRestoreClick = onRestoreClick
+            )
+        }
+
         // Header
         Surface(
             color = Color(0xFF121722),
@@ -1308,6 +1341,8 @@ private fun SectionCard(
 @Composable
 private fun SteamControllerSection(accent: Color = Color(0xFF00E5FF)) {
     val context = LocalContext.current
+    val activity = context as? ComponentActivity
+    val accessState by BillingManager.state.collectAsState()
     val prefs = remember { DockPreferences(context) }
     val status by com.legion.switchdock.controller.SteamControllerDriver.status.collectAsState()
     var enabled by remember { mutableStateOf(prefs.steamControllerEnabled) }
@@ -1373,6 +1408,8 @@ private fun SteamControllerSection(accent: Color = Color(0xFF00E5FF)) {
 @Composable
 private fun GlassesScreenSizeRow(accent: Color = Color(0xFF00E5FF)) {
     val context = LocalContext.current
+    val activity = context as? ComponentActivity
+    val accessState by BillingManager.state.collectAsState()
     val prefs = remember { DockPreferences(context) }
     var size by remember { mutableStateOf(prefs.glassesScreenSizePct) }
     Spacer(Modifier.height(6.dp))

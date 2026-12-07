@@ -16,6 +16,7 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.legion.switchdock.MainActivity
 import com.legion.switchdock.TvHubActivity
+import com.legion.switchdock.billing.BillingManager
 import com.legion.switchdock.data.DockHealthMonitor
 import com.legion.switchdock.data.DockPreferences
 import com.legion.switchdock.display.DisplayProfile
@@ -197,6 +198,10 @@ class DockMonitorService : Service() {
     }
 
     private fun evaluateDisplays(autoLaunch: Boolean) {
+        if (!BillingManager.hasAccessSync(this)) {
+            updateNotification("Free trial ended • Open Tablet Dock to unlock")
+            return
+        }
         undoForcedResizableOnce()
         resetSavedModesOnce()
         // Still showing cinema 4K on a TV: clear the saved mode for this screen so the 3840×2160 pick takes over
