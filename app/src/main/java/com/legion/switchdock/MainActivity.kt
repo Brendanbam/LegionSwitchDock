@@ -52,7 +52,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.abs
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -257,6 +259,7 @@ private fun CompanionRoot(
     var health by remember { mutableStateOf(DockHealthMonitor.readSnapshot(context)) }
     var pinnedApps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var bannerTargetPackage by remember { mutableStateOf<String?>(null) }
+    var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
     val bannerPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
@@ -476,7 +479,7 @@ private fun CompanionRoot(
                 context.startActivity(intent)
             },
             onRequestAccessibility = {
-                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                showAccessibilityDisclosure = true
             },
             onRequestShizuku = {
                 ShizukuHelper.requestPermission()
@@ -507,6 +510,46 @@ private fun CompanionRoot(
             onLaunchTvHub = { openDockHub(dimTablet = blackoutTablet) },
             onDimTablet = {
                 if (ExternalDisplayHelper.findExternalDisplay(context) != null) onEnterBlackout()
+            }
+        )
+    }
+
+    if (showAccessibilityDisclosure) {
+        AlertDialog(
+            onDismissRequest = { showAccessibilityDisclosure = false },
+            containerColor = Color(0xFF121722),
+            titleContentColor = Color(0xFFF3F5F8),
+            textContentColor = Color(0xFFD0D8E8),
+            title = {
+                Text(
+                    text = "Accessibility Service Disclosure",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Tablet Dock: TV & Game Hub uses Android's optional AccessibilityService API solely to detect game controller Guide/Home button presses and app-exit navigation while docked to a TV or XR glasses, so you can return to the TV Hub or open the Quick Menu using only a controller.\n\n" +
+                        "This service is completely optional. It never reads, collects, logs, or shares screen text, passwords, keystrokes, or any personal or sensitive user data."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAccessibilityDisclosure = false
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF))
+                ) {
+                    Text("Agree & Open Settings", color = Color(0xFF06090F), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showAccessibilityDisclosure = false },
+                    border = BorderStroke(1.dp, Color(0xFF263042))
+                ) {
+                    Text("Decline", color = Color(0xFFD6DEEB))
+                }
             }
         )
     }
