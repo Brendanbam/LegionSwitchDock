@@ -249,7 +249,7 @@ class QuickMenuOverlay(
 
         // Title + Health Row
         val titleView = TextView(displayContext).apply {
-            text = "LEGION QUICK MENU"
+            text = "TABLET DOCK QUICK MENU"
             setTextColor(Color.rgb(0, 229, 255))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             paint.isFakeBoldText = true
@@ -329,7 +329,7 @@ class QuickMenuOverlay(
             } else {
                 Toast.makeText(
                     serviceContext,
-                    if (targetPkg == null) "No active game/app to force-close" else "Connect Shizuku in Legion Switch Dock to force-close apps",
+                    if (targetPkg == null) "No active game/app to force-close" else "Connect Shizuku in Tablet Dock to force-close apps",
                     Toast.LENGTH_SHORT
                 ).show()
             }

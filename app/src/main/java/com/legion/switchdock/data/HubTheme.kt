@@ -13,7 +13,7 @@ enum class HubTheme(
 ) {
     SWITCH_DARK(
         id = "switch_dark",
-        displayName = "Switch Dark",
+        displayName = "Console Dark",
         bgTop = Color(0xFF0A0D14),
         bgMid = Color(0xFF101622),
         bgBottom = Color(0xFF07090E),
@@ -31,7 +31,7 @@ enum class HubTheme(
     ),
     LEGION_CYAN(
         id = "legion_cyan",
-        displayName = "Legion Neon Cyan",
+        displayName = "Neon Cyan",
         bgTop = Color(0xFF061117),
         bgMid = Color(0xFF0A1D27),
         bgBottom = Color(0xFF040A0E),
@@ -40,7 +40,7 @@ enum class HubTheme(
     ),
     CRIMSON_RED(
         id = "crimson_red",
-        displayName = "Switch Crimson",
+        displayName = "Crimson Red",
         bgTop = Color(0xFF14080C),
         bgMid = Color(0xFF210D14),
         bgBottom = Color(0xFF0D0508),

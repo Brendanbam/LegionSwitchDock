@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
@@ -303,31 +304,42 @@ fun NatureGlassTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left: Legion Switch Dock Branding
+            // Left: Tablet Dock Branding
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                LegionEmblemLogo(
-                    modifier = Modifier.size(34.dp),
-                    tint = Color.White
-                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF00E5FF).copy(alpha = 0.18f))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tv,
+                        contentDescription = "Tablet Dock",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
                 Column(verticalArrangement = Arrangement.spacedBy((-1).dp)) {
                     Text(
-                        text = "LEGION",
+                        text = "TABLET DOCK",
                         color = Color.White,
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 2.0.sp,
+                        letterSpacing = 1.6.sp,
                         style = TextStyle(shadow = textShadow),
                         maxLines = 1
                     )
                     Text(
-                        text = if (isGlasses) "XR SWITCH DOCK" else "SWITCH DOCK",
+                        text = if (isGlasses) "XR GAME HUB" else "TV & GAME HUB",
                         color = Color(0xFFE0F2E8),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Medium,
-                        letterSpacing = 3.1.sp,
+                        letterSpacing = 2.6.sp,
                         style = TextStyle(shadow = textShadow),
                         maxLines = 1
                     )

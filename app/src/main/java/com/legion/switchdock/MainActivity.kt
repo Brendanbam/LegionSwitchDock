@@ -1010,7 +1010,7 @@ private fun SetupDashboardScreen(
                 }
             }
             Text(
-                text = "4K@60fps Unlock Tip: On your Roku TV go to Settings → TV inputs → HDMI port → HDMI mode → select 'Standard (HDMI 2.0)' instead of 'Auto' (HDMI 1.4 caps 4K at 30fps). Also switch tablet Notification → 'Switch to Mirror Mode' to remove Lenovo's desktop taskbar and unlock full-screen 60Hz+!",
+                text = "4K@60fps Tip: On your TV go to Settings → TV inputs → HDMI port → HDMI mode and select 'Standard (HDMI 2.0)' instead of 'Auto' (HDMI 1.4 caps 4K at 30fps). Use Extended Display mode for independent TV output.",
                 color = Color(0xFF647087),
                 fontSize = 12.sp
             )
@@ -1063,7 +1063,7 @@ private fun SetupDashboardScreen(
         }
 
         // Switch-Mode Behavior
-        SectionCard(title = "Switch-Like Behavior", accent = accent) {
+        SectionCard(title = "Docked Behavior", accent = accent) {
             ToggleRow(
                 title = "Auto-Launch TV Hub on Plug-In",
                 subtitle = "Opens the controller-first TV dashboard on the external display",
@@ -1167,7 +1167,7 @@ private fun SetupDashboardScreen(
         }
 
         // Battery & Thermal Protection
-        SectionCard(title = "Y700 Battery & Thermal Protection", accent = accent) {
+        SectionCard(title = "Battery & Thermal Protection", accent = accent) {
             val chargeText = if (health.isCharging) "Charging (${health.wattsEstimate}W)" else "Discharging"
             Text(
                 text = "Battery: ${health.batteryPercent}% • ${String.format(Locale.US, "%.1f", health.temperatureC)}°C • $chargeText",

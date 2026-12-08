@@ -329,7 +329,7 @@ fun NatureGlassSettingsWorkspace(
                     } else {
                         SettingsGlassActionCard(
                             title = "Bypass Charging",
-                            subtitle = "Open Lenovo Game Assistant",
+                            subtitle = "Open Device Game & Battery Settings",
                             icon = Icons.Rounded.Bolt,
                             badgeText = "SETUP",
                             badgeAccent = false,
