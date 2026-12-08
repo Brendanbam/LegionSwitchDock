@@ -89,6 +89,6 @@ dependencies {
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 
-    // Google Play Billing for one-time full app unlock after 3-day free trial
-    implementation("com.android.billingclient:billing-ktx:7.1.1")
+    // Google Play Billing 8.0.0+ (required by Google Play) for one-time full app unlock after 3-day free trial
+    implementation("com.android.billingclient:billing-ktx:8.0.0")
 }

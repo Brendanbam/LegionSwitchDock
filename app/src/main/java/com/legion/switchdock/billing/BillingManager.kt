@@ -168,9 +168,9 @@ object BillingManager : PurchasesUpdatedListener {
             .setProductList(productList)
             .build()
 
-        client.queryProductDetailsAsync(params) { billingResult, productDetailsList ->
+        client.queryProductDetailsAsync(params) { billingResult, queryProductDetailsResult ->
             val details = if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                productDetailsList.firstOrNull { it.productId == PRODUCT_ID_FULL_UNLOCK }
+                queryProductDetailsResult.productDetailsList.firstOrNull { it.productId == PRODUCT_ID_FULL_UNLOCK }
             } else {
                 null
             }
