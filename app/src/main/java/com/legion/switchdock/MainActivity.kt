@@ -79,6 +79,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.legion.switchdock.controller.ControllerMenu
+import com.legion.switchdock.controller.HubControllers
 import com.legion.switchdock.data.AppEntry
 import com.legion.switchdock.data.AppRepository
 import com.legion.switchdock.data.DockHealthMonitor
@@ -740,6 +742,9 @@ private fun SetupDashboardScreen(
 ) {
     val activeTheme = HubTheme.fromId(selectedThemeId)
     val accent = activeTheme.accent
+    val context = LocalContext.current
+    val controllers by HubControllers.state.collectAsState()
+    LaunchedEffect(context) { HubControllers.start(context) }
 
     Column(
         modifier = Modifier
@@ -842,6 +847,16 @@ private fun SetupDashboardScreen(
                     }
                 }
             }
+        }
+
+        SectionCard(title = "Controllers", accent = accent) {
+            ControllerMenu(
+                state = controllers,
+                theme = activeTheme,
+                onOpenBluetooth = {
+                    context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                }
+            )
         }
 
         // Dock Status & HDMI Resolution / FPS Unlocker Card
