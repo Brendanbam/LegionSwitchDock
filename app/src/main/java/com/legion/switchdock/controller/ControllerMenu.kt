@@ -1,5 +1,7 @@
 package com.legion.switchdock.controller
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -288,6 +290,9 @@ private fun Devices(
     theme: HubTheme,
     usbDevices: List<UsbDeviceStatus>
 ) {
+    val context = LocalContext.current
+    var reportCopied by remember { mutableStateOf(false) }
+    Text("Android gamepads", color = theme.textPrimary, fontWeight = FontWeight.SemiBold)
     if (state.devices.isEmpty()) Text("No gamepads detected", color = theme.textSecondary)
     state.devices.forEachIndexed { index, device ->
         val enabled = device.deviceId !in state.routing.disabled
@@ -302,10 +307,33 @@ private fun Devices(
             HubControllers.toggle(device.deviceId)
         }
     }
-    usbDevices.filter { usb -> state.devices.none(usb::matches) }.forEach { usb ->
-        Text("${usb.name} (${usb.hardwareId}) · No matching Android gamepad", color = theme.textSecondary, fontSize = 13.sp)
+    Text("USB detection", color = theme.textPrimary, fontWeight = FontWeight.SemiBold)
+    if (usbDevices.isEmpty()) {
+        Text(
+            "No USB devices visible to the app. Try a different data port or plug the receiver directly into the tablet with a USB data adapter.",
+            color = theme.textSecondary,
+            fontSize = 13.sp
+        )
     }
-    Text("Unplug a USB controller or receiver to disconnect it.", color = theme.textSecondary, fontSize = 13.sp)
+    usbDevices.forEach { usb ->
+        val matched = state.devices.any(usb::matches)
+        Text("${usb.displayName} (${usb.hardwareId})", color = theme.textPrimary, fontSize = 13.sp)
+        val status = when {
+            matched -> "Matching Android gamepad detected"
+            usb.isXboxWirelessAdapter ->
+                "USB adapter detected. Xbox Wireless needs a separate driver. Use Bluetooth on compatible Xbox controllers or try a USB data cable."
+            else -> "USB device detected. Android is not reporting a matching gamepad."
+        }
+        Text(status, color = theme.textSecondary, fontSize = 12.sp)
+    }
+    TextButton(onClick = {
+        context.getSystemService(ClipboardManager::class.java)?.let { clipboard ->
+            clipboard.setPrimaryClip(ClipData.newPlainText("Controller detection", DockHealthMonitor.controllerDetectionReport(context)))
+            reportCopied = true
+        }
+    }) {
+        Text(if (reportCopied) "Detection report copied" else "Copy detection report", color = theme.accent)
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

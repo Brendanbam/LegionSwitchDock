@@ -26,12 +26,23 @@ data class UsbDeviceStatus(
     val productId: Int
 ) {
     val hardwareId: String
-        get() = "${vendorId.toString(16).padStart(4, '0')}:${productId.toString(16).padStart(4, '0')}"
+        get() = usbHardwareId(vendorId, productId)
+
+    val isXboxWirelessAdapter: Boolean
+        get() = vendorId == 0x045e && productId in xboxWirelessAdapterProducts
+
+    val displayName: String
+        get() = if (isXboxWirelessAdapter) "Xbox Wireless Adapter" else name
 
     fun matches(controller: ControllerStatus): Boolean =
         vendorId != 0 && productId != 0 &&
             vendorId == controller.vendorId && productId == controller.productId
 }
+
+private val xboxWirelessAdapterProducts = setOf(0x02e6, 0x02fe, 0x091e)
+
+private fun usbHardwareId(vendorId: Int, productId: Int): String =
+    "${vendorId.toString(16).padStart(4, '0')}:${productId.toString(16).padStart(4, '0')}"
 
 data class DockHealthSnapshot(
     val batteryPercent: Int,
@@ -110,6 +121,27 @@ object DockHealthMonitor {
             }
             .sortedWith(compareBy({ it.name }, { it.vendorId }, { it.productId }))
 
+    fun controllerDetectionReport(context: Context): String {
+        val devices = readUsbDevices(context)
+        val externalInputs = context.getSystemService(InputManager::class.java)
+            ?.let { manager -> manager.inputDeviceIds.map(manager::getInputDevice).filterNotNull() }
+            .orEmpty()
+            .filter { it.isExternal && !it.isVirtual }
+        return buildString {
+            appendLine("USB devices visible to the app")
+            if (devices.isEmpty()) appendLine("None")
+            devices.forEach { appendLine("${it.displayName} [${it.hardwareId}]") }
+            appendLine()
+            appendLine("External Android input devices")
+            if (externalInputs.isEmpty()) appendLine("None")
+            externalInputs.forEach { device ->
+                val id = usbHardwareId(device.vendorId, device.productId)
+                val classification = if (device.isController()) "gamepad" else "other input"
+                appendLine("${device.name} [$id] · $classification · sources 0x${device.sources.toString(16)}")
+            }
+        }.trimEnd()
+    }
+
     /**
      * Tries to open Lenovo Game Assistant / Battery settings so the user can enable Bypass Charging
      * for docked apps on the Legion Y700.
@@ -143,8 +175,16 @@ object DockHealthMonitor {
     }
 }
 
-internal fun InputDevice.isController(): Boolean =
-    !isVirtual && (supportsSource(InputDevice.SOURCE_GAMEPAD) ||
-        supportsSource(InputDevice.SOURCE_JOYSTICK) ||
-        (supportsSource(InputDevice.SOURCE_DPAD) &&
-            hasKeys(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B).any { it }))
+internal fun InputDevice.isController(): Boolean {
+    if (isVirtual) return false
+    if (supportsSource(InputDevice.SOURCE_GAMEPAD) || supportsSource(InputDevice.SOURCE_JOYSTICK)) return true
+    val dpad = supportsSource(InputDevice.SOURCE_DPAD)
+    val externalKeyboard = isExternal && supportsSource(InputDevice.SOURCE_KEYBOARD)
+    if (!dpad && !externalKeyboard) return false
+    val buttons = hasKeys(
+        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START,
+        KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1
+    )
+    return (dpad && (buttons[0] || buttons[1])) ||
+        (externalKeyboard && buttons[0] && buttons[1] && (buttons[2] || (buttons[3] && buttons[4])))
+}
