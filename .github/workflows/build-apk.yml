@@ -33,9 +33,9 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build Debug APK
-        # Version code is offset above the TV UI preview builds (1,000,000 + run) so stable always
-        # installs over a preview; the visible version stays 1.0.<run>.
-        run: gradle assembleDebug --stacktrace -PappVersionCode=$((2000000 + APP_VERSION_CODE)) -PappVersionName=1.0.${APP_VERSION_CODE}
+        # Stay above earlier stable builds and the Nature Glass preview (2,000,101)
+        # so Android can install this update over either one.
+        run: gradle assembleDebug --stacktrace -PappVersionCode=$((2100000 + APP_VERSION_CODE)) -PappVersionName=1.0.${APP_VERSION_CODE}
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
