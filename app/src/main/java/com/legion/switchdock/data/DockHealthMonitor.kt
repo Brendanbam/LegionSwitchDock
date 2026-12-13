@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.input.InputManager
+import android.hardware.usb.UsbManager
 import android.os.BatteryManager
 import android.provider.Settings
 import android.view.InputDevice
@@ -12,8 +13,23 @@ import kotlin.math.roundToInt
 
 data class ControllerStatus(
     val name: String,
+    val vendorId: Int,
+    val productId: Int,
     val batteryPercent: Int? // null if controller doesn't report battery over HID
 )
+
+data class UsbDeviceStatus(
+    val name: String,
+    val vendorId: Int,
+    val productId: Int
+) {
+    val hardwareId: String
+        get() = "${vendorId.toString(16).padStart(4, '0')}:${productId.toString(16).padStart(4, '0')}"
+
+    fun matches(controller: ControllerStatus): Boolean =
+        vendorId != 0 && productId != 0 &&
+            vendorId == controller.vendorId && productId == controller.productId
+}
 
 data class DockHealthSnapshot(
     val batteryPercent: Int,
@@ -60,9 +76,8 @@ object DockHealthMonitor {
         val list = mutableListOf<ControllerStatus>()
         for (id in im.inputDeviceIds) {
             val dev = im.getInputDevice(id) ?: continue
-            val src = dev.sources
-            val isGamepad = (src and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
-                (src and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+            val isGamepad = dev.supportsSource(InputDevice.SOURCE_GAMEPAD) ||
+                dev.supportsSource(InputDevice.SOURCE_JOYSTICK)
             if (!isGamepad) continue
 
             val batteryState = runCatching { dev.batteryState }.getOrNull()
@@ -71,10 +86,28 @@ object DockHealthMonitor {
             } else {
                 null
             }
-            list.add(ControllerStatus(name = dev.name ?: "Controller", batteryPercent = batteryPct))
+            list.add(
+                ControllerStatus(
+                    name = dev.name.ifBlank { "Controller" },
+                    vendorId = dev.vendorId,
+                    productId = dev.productId,
+                    batteryPercent = batteryPct
+                )
+            )
         }
-        return list.distinctBy { it.name }
+        return list.distinctBy { Triple(it.name, it.vendorId, it.productId) }
     }
+
+    fun readUsbDevices(context: Context): List<UsbDeviceStatus> =
+        context.getSystemService(UsbManager::class.java)?.deviceList?.values.orEmpty()
+            .map { device ->
+                UsbDeviceStatus(
+                    name = device.productName?.takeIf { it.isNotBlank() } ?: "USB device",
+                    vendorId = device.vendorId,
+                    productId = device.productId
+                )
+            }
+            .sortedWith(compareBy({ it.name }, { it.vendorId }, { it.productId }))
 
     /**
      * Tries to open Lenovo Game Assistant / Battery settings so the user can enable Bypass Charging

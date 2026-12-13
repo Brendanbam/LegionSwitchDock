@@ -85,6 +85,7 @@ import com.legion.switchdock.data.DockHealthMonitor
 import com.legion.switchdock.data.DockHealthSnapshot
 import com.legion.switchdock.data.DockPreferences
 import com.legion.switchdock.data.HubTheme
+import com.legion.switchdock.data.UsbDeviceStatus
 import com.legion.switchdock.display.DisplayProfile
 import com.legion.switchdock.display.ExternalDisplayHelper
 import com.legion.switchdock.display.ExternalDisplayInfo
@@ -242,6 +243,7 @@ private fun CompanionRoot(
     var shizukuForceRelaunch by remember { mutableStateOf(prefs.shizukuForceRelaunch) }
 
     var health by remember { mutableStateOf(DockHealthMonitor.readSnapshot(context)) }
+    var usbDevices by remember { mutableStateOf(DockHealthMonitor.readUsbDevices(context)) }
     var pinnedApps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var bannerTargetPackage by remember { mutableStateOf<String?>(null) }
 
@@ -290,6 +292,7 @@ private fun CompanionRoot(
             hasAccessibilityPerm = isAccessibilityEnabled(context)
             shizukuStatus = ShizukuHelper.getStatus()
             health = DockHealthMonitor.readSnapshot(context)
+            usbDevices = DockHealthMonitor.readUsbDevices(context)
             bypassChargingEnabled = prefs.bypassChargingEnabled
             delay(1500)
         }
@@ -344,6 +347,7 @@ private fun CompanionRoot(
         SetupDashboardScreen(
             externalDisplay = externalDisplay,
             health = health,
+            usbDevices = usbDevices,
             pinnedApps = pinnedApps,
             hasOverlayPerm = hasOverlayPerm,
             hasAccessibilityPerm = hasAccessibilityPerm,
@@ -696,6 +700,7 @@ private fun DockedBlackoutRemoteScreen(
 private fun SetupDashboardScreen(
     externalDisplay: ExternalDisplayInfo?,
     health: DockHealthSnapshot,
+    usbDevices: List<UsbDeviceStatus>,
     pinnedApps: List<AppEntry>,
     hasOverlayPerm: Boolean,
     hasAccessibilityPerm: Boolean,
@@ -841,6 +846,34 @@ private fun SetupDashboardScreen(
                         }
                     }
                 }
+            }
+        }
+
+        SectionCard(title = "Controllers & USB Receivers", accent = accent) {
+            val labelColor = Color(0xFFF3F5F8)
+            val mutedColor = Color(0xFF94A0B8)
+            Text(
+                "Plug in the ONEXPLAYER receiver, power on the grip, then open the Hub to try the controls.",
+                color = mutedColor,
+                fontSize = 13.sp
+            )
+            if (health.controllers.isEmpty()) {
+                Text("Waiting for Android gamepad input", color = mutedColor, fontSize = 13.sp)
+            }
+            health.controllers.forEach { controller ->
+                val battery = controller.batteryPercent?.let { " · $it%" }.orEmpty()
+                Text("Gamepad detected · ${controller.name}$battery", color = accent, fontSize = 13.sp)
+            }
+            if (usbDevices.isEmpty()) {
+                Text("No USB devices detected", color = mutedColor, fontSize = 13.sp)
+            }
+            usbDevices.forEach { device ->
+                val status = if (health.controllers.any(device::matches)) {
+                    "Matching Android gamepad"
+                } else {
+                    "No matching Android gamepad"
+                }
+                Text("${device.name} (${device.hardwareId}) · $status", color = labelColor, fontSize = 13.sp)
             }
         }
 
