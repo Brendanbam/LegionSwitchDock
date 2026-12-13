@@ -16,6 +16,11 @@ internal data class ControllerRouting(
         else -> null
     }
 
+    fun deviceAt(slot: PlayerSlot): Int? = when (slot) {
+        PlayerSlot.ONE -> playerOne
+        PlayerSlot.TWO -> playerTwo
+    }
+
     fun assign(deviceId: Int, slot: PlayerSlot): ControllerRouting {
         val current = player(deviceId)
         return when (slot) {

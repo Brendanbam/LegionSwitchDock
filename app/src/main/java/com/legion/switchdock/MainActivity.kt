@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.legion.switchdock.controller.ControllerMenu
+import com.legion.switchdock.controller.ControllerSetup
 import com.legion.switchdock.controller.HubControllers
 import com.legion.switchdock.data.AppEntry
 import com.legion.switchdock.data.AppRepository
@@ -102,6 +103,12 @@ import rikka.shizuku.Shizuku
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    private val controllerSetup = ControllerSetup()
+
+    private fun openBluetoothSettings() {
+        startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+    }
+
 
     private var forceDockedBlackout by mutableStateOf(false)
 
@@ -151,17 +158,22 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                CompanionRoot(
-                    forceDockedBlackout = forceDockedBlackout,
-                    onSetBrightness = { setScreenBrightness(it) },
-                    onEnterBlackout = {
-                        forceDockedBlackout = true
-                    },
-                    onExitBlackout = {
-                        forceDockedBlackout = false
-                        setScreenBrightness(-1.0f)
-                    }
-                )
+                Box(Modifier.fillMaxSize()) {
+                    CompanionRoot(
+                        controllerSetup = controllerSetup,
+                        onOpenBluetooth = ::openBluetoothSettings,
+                        forceDockedBlackout = forceDockedBlackout,
+                        onSetBrightness = { setScreenBrightness(it) },
+                        onEnterBlackout = {
+                            forceDockedBlackout = true
+                            controllerSetup.close()
+                        },
+                        onExitBlackout = {
+                            forceDockedBlackout = false
+                            setScreenBrightness(-1.0f)
+                        }
+                    )
+                }
             }
         }
     }
@@ -173,6 +185,26 @@ class MainActivity : ComponentActivity() {
         }
         if (TvHubActivity.isInstanceResumed) {
             if (TvHubActivity.dispatchGlobalKeyEvent(event)) return true
+        }
+        if (controllerSetup.page != null && !forceDockedBlackout) {
+            if (controllerSetup.handleShoulder(event)) return true
+            val command = when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> ControllerCommand.UP
+                KeyEvent.KEYCODE_DPAD_DOWN -> ControllerCommand.DOWN
+                KeyEvent.KEYCODE_DPAD_LEFT -> ControllerCommand.LEFT
+                KeyEvent.KEYCODE_DPAD_RIGHT -> ControllerCommand.RIGHT
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER -> ControllerCommand.A_CONFIRM
+                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ESCAPE -> ControllerCommand.B_BACK
+                KeyEvent.KEYCODE_BUTTON_X -> ControllerCommand.X_ACTION
+                KeyEvent.KEYCODE_BUTTON_Y -> ControllerCommand.Y_DRAWER
+                else -> null
+            }
+            if (command != null) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    controllerSetup.handle(command, ::openBluetoothSettings)
+                }
+                return true
+            }
         }
         return super.dispatchKeyEvent(event)
     }
@@ -192,7 +224,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_DOCKED_MODE, false)) {
             forceDockedBlackout = true
+            controllerSetup.close()
         }
+    }
+
+    override fun onPause() {
+        controllerSetup.resetShoulders()
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -214,6 +252,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun CompanionRoot(
+    controllerSetup: ControllerSetup,
+    onOpenBluetooth: () -> Unit,
     forceDockedBlackout: Boolean,
     onSetBrightness: (Float) -> Unit,
     onEnterBlackout: () -> Unit,
@@ -344,6 +384,7 @@ private fun CompanionRoot(
         )
     } else {
         SetupDashboardScreen(
+            onOpenControllers = controllerSetup::open,
             externalDisplay = externalDisplay,
             health = health,
             pinnedApps = pinnedApps,
@@ -496,6 +537,10 @@ private fun CompanionRoot(
             },
             onDimTablet = onEnterBlackout
         )
+        val controllerTheme = HubTheme.fromId(selectedThemeId).let { theme ->
+            if (theme == HubTheme.SWITCH_DARK) HubTheme.EMERALD_PULSE else theme
+        }
+        ControllerMenu(controllerSetup, controllerTheme, health, onOpenBluetooth)
     }
 }
 
@@ -696,6 +741,7 @@ private fun DockedBlackoutRemoteScreen(
 
 @Composable
 private fun SetupDashboardScreen(
+    onOpenControllers: () -> Unit,
     externalDisplay: ExternalDisplayInfo?,
     health: DockHealthSnapshot,
     pinnedApps: List<AppEntry>,
@@ -850,13 +896,10 @@ private fun SetupDashboardScreen(
         }
 
         SectionCard(title = "Controllers", accent = accent) {
-            ControllerMenu(
-                state = controllers,
-                theme = activeTheme,
-                onOpenBluetooth = {
-                    context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                }
-            )
+            Text("${controllers.devices.size} gamepads detected", color = Color(0xFF94A0B8), fontSize = 13.sp)
+            OutlinedButton(onClick = onOpenControllers) {
+                Text("Open controller setup", color = accent)
+            }
         }
 
         // Dock Status & HDMI Resolution / FPS Unlocker Card

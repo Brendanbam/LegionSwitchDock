@@ -43,9 +43,20 @@ internal object HubControllers {
         mutableState.value = HubControllerState(devices, routing)
     }
 
-    fun assign(deviceId: Int, slot: PlayerSlot) = change(deviceId) { assign(deviceId, slot) }
-    fun clear(deviceId: Int) = change(deviceId) { clear(deviceId) }
     fun toggle(deviceId: Int) = change(deviceId) { toggle(deviceId) }
+
+    fun applyOrder(order: ControllerRouting) {
+        val current = mutableState.value
+        val valid = order.keepConnected(current.devices.mapTo(mutableSetOf()) { it.deviceId })
+        val assigned = listOfNotNull(valid.playerOne, valid.playerTwo).toSet()
+        mutableState.value = current.copy(
+            routing = current.routing.copy(
+                playerOne = valid.playerOne,
+                playerTwo = valid.playerTwo,
+                disabled = current.routing.disabled - assigned
+            )
+        )
+    }
 
     fun hasNoEnabledControllers(): Boolean = state.value.let { snapshot ->
         snapshot.devices.none { it.deviceId !in snapshot.routing.disabled }

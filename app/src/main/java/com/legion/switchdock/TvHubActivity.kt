@@ -46,7 +46,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -55,10 +54,8 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
@@ -77,9 +74,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -122,8 +117,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.legion.switchdock.bluetooth.BluetoothHub
 import com.legion.switchdock.bluetooth.BluetoothPanel
 import com.legion.switchdock.controller.ControllerMenu
+import com.legion.switchdock.controller.ControllerSetup
 import com.legion.switchdock.controller.HubControllers
-import com.legion.switchdock.controller.PlayerSlot
 import com.legion.switchdock.data.AppEntry
 import com.legion.switchdock.data.AppRepository
 import com.legion.switchdock.data.DockHealthMonitor
@@ -178,7 +173,7 @@ class TvHubActivity : ComponentActivity() {
     private var lastHandledKeyCode: Int = -1
     private var lastHandledAction: Int = -1
     private var lastHandledDeviceId: Int = -1
-    private var showControllers by mutableStateOf(false)
+    private val controllerSetup = ControllerSetup()
 
     private val bluetoothHub by lazy { BluetoothHub(this) }
 
@@ -228,8 +223,7 @@ class TvHubActivity : ComponentActivity() {
                         targetDisplayId = targetDisplayId,
                         bluetooth = bluetoothHub,
                         commands = controllerCommands,
-                        showControllers = showControllers,
-                        onShowControllers = { showControllers = it },
+                        setup = controllerSetup,
                         onLaunchApp = { app -> launchAppOnTv(app) },
                         onSetKeepScreenOn = { keepOn ->
                             if (keepOn) {
@@ -366,19 +360,21 @@ class TvHubActivity : ComponentActivity() {
             // Touchpad cursor: the hub owns the controller touchpad while it's on screen
             window.decorView.post { runCatching { window.decorView.requestPointerCapture() } }
         } else {
+            controllerSetup.resetShoulders()
             cursorVisible.value = false
         }
     }
 
     fun handleControllerKeyEvent(event: KeyEvent): Boolean {
-        if (HubControllers.blocks(event, showControllers) &&
+        if (!bluetoothHub.visible && controllerSetup.handleShoulder(event)) return true
+        if (HubControllers.blocks(event, controllerSetup.page != null) &&
             (KeyEvent.isGamepadButton(event.keyCode) ||
                 event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER)
         ) {
             if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START && event.action == KeyEvent.ACTION_DOWN &&
                 event.repeatCount == 0 && HubControllers.hasNoEnabledControllers()
             ) {
-                showControllers = true
+                controllerSetup.open()
             }
             return true
         }
@@ -483,7 +479,7 @@ class TvHubActivity : ComponentActivity() {
             (event.source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
             (event.source and InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD
         if (isJoystick && event.action == MotionEvent.ACTION_MOVE) {
-            if (HubControllers.blocks(event, showControllers)) return true
+            if (HubControllers.blocks(event, controllerSetup.page != null)) return true
             val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
             val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
             val stickX = event.getAxisValue(MotionEvent.AXIS_X)
@@ -635,8 +631,7 @@ private fun SwitchTvHubScreen(
     targetDisplayId: Int,
     bluetooth: BluetoothHub,
     commands: MutableSharedFlow<ControllerCommand>,
-    showControllers: Boolean,
-    onShowControllers: (Boolean) -> Unit,
+    setup: ControllerSetup,
     onLaunchApp: (AppEntry) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onThemeChanged: (HubTheme) -> Unit,
@@ -645,9 +640,6 @@ private fun SwitchTvHubScreen(
     val context = LocalContext.current
     val prefs = remember { DockPreferences(context) }
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
-    val controllers by HubControllers.state.collectAsState()
-    var selectedController by remember { mutableIntStateOf(0) }
-    val controllerMenuVisible by rememberUpdatedState(showControllers)
 
     var allApps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var pinnedApps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
@@ -832,10 +824,7 @@ private fun SwitchTvHubScreen(
             }
             SettingsFocusTarget.SLEEP -> triggerSleepMode()
             SettingsFocusTarget.EXIT_HUB -> onExitHub()
-            SettingsFocusTarget.CONTROLLERS -> {
-                selectedController = 0
-                onShowControllers(true)
-            }
+            SettingsFocusTarget.CONTROLLERS -> setup.open()
             SettingsFocusTarget.WIFI_BOOST -> {
                 val next = !prefs.artemisWifiBoostEnabled
                 prefs.artemisWifiBoostEnabled = next
@@ -934,24 +923,7 @@ private fun SwitchTvHubScreen(
                     bluetooth.handle(cmd)
                 }
 
-                controllerMenuVisible -> {
-                    val devices = controllers.devices
-                    val count = devices.size.coerceAtLeast(1)
-                    val index = selectedController.coerceIn(0, count - 1)
-                    val id = devices.getOrNull(index)?.deviceId
-                    when (cmd) {
-                        ControllerCommand.UP, ControllerCommand.L1_PREV ->
-                            selectedController = (index - 1 + count) % count
-                        ControllerCommand.DOWN, ControllerCommand.R1_NEXT ->
-                            selectedController = (index + 1) % count
-                        ControllerCommand.LEFT -> id?.let { HubControllers.assign(it, PlayerSlot.ONE) }
-                        ControllerCommand.RIGHT -> id?.let { HubControllers.assign(it, PlayerSlot.TWO) }
-                        ControllerCommand.A_CONFIRM -> id?.let { HubControllers.toggle(it) }
-                        ControllerCommand.X_ACTION -> id?.let { HubControllers.clear(it) }
-                        ControllerCommand.Y_DRAWER -> bluetooth.open()
-                        ControllerCommand.START_MENU, ControllerCommand.B_BACK -> onShowControllers(false)
-                    }
-                }
+                setup.page != null -> setup.handle(cmd, bluetooth::open)
 
                 showAllAppsDrawer -> {
                     val count = currentAll.size.coerceAtLeast(1)
@@ -1614,44 +1586,8 @@ private fun SwitchTvHubScreen(
                 )
             }
 
-            if (showControllers && !bluetooth.visible) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.7f))
-                        .clickable { onShowControllers(false) }
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Surface(
-                        modifier = Modifier.widthIn(max = 650.dp).fillMaxWidth().clickable { },
-                        color = modalTheme.surfaceModal,
-                        shape = RoundedCornerShape(22.dp),
-                        border = BorderStroke(1.dp, modalTheme.borderSubtle)
-                    ) {
-                        Column(
-                            modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Controllers", color = modalTheme.textPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                                TextButton(onClick = { onShowControllers(false) }) {
-                                    Text("Close", color = modalTheme.accent)
-                                }
-                            }
-                            ControllerMenu(
-                                state = controllers,
-                                theme = modalTheme,
-                                focusedIndex = selectedController.coerceIn(0, controllers.devices.lastIndex.coerceAtLeast(0)),
-                                onOpenBluetooth = bluetooth::open
-                            )
-                        }
-                    }
-                }
+            if (!bluetooth.visible) {
+                ControllerMenu(setup, modalTheme, health, bluetooth::open)
             }
 
             // In-hub Bluetooth devices screen
