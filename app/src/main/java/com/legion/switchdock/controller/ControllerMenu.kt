@@ -2,6 +2,8 @@ package com.legion.switchdock.controller
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -321,7 +323,7 @@ private fun Devices(
         val status = when {
             matched -> "Matching Android gamepad detected"
             usb.isXboxWirelessAdapter ->
-                "USB adapter detected. Xbox Wireless needs a separate driver. Use Bluetooth on compatible Xbox controllers or try a USB data cable."
+                "USB adapter detected. Start the Xbox Wireless driver below to connect a gamepad."
             else -> "USB device detected. Android is not reporting a matching gamepad."
         }
         Text(status, color = theme.textSecondary, fontSize = 12.sp)
@@ -333,6 +335,30 @@ private fun Devices(
         }
     }) {
         Text(if (reportCopied) "Detection report copied" else "Copy detection report", color = theme.accent)
+    }
+    if (usbDevices.any { it.isXboxWirelessAdapter }) XboxWirelessControls(theme)
+}
+
+@Composable
+private fun XboxWirelessControls(theme: HubTheme) {
+    val context = LocalContext.current
+    val status by XboxWirelessDriver.status.collectAsState()
+    val importFirmware = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) XboxWirelessDriver.importFirmware(context, uri)
+    }
+    Text("Xbox Wireless driver (preview)", color = theme.textPrimary, fontWeight = FontWeight.SemiBold)
+    Text(status, color = theme.textSecondary, fontSize = 13.sp)
+    if (!XboxWirelessDriver.hasFirmware(context)) {
+        Text("Start Shizuku and import FW_ACC_00U.bin or xow_dongle.bin.", color = theme.textSecondary, fontSize = 12.sp)
+        TextButton(onClick = { importFirmware.launch(arrayOf("*/*")) }) {
+            Text("Import firmware", color = theme.accent)
+        }
+    } else {
+        Row {
+            TextButton(onClick = { XboxWirelessDriver.start(context) }) { Text("Start", color = theme.accent) }
+            TextButton(onClick = XboxWirelessDriver::pair) { Text("Pair", color = theme.accent) }
+            TextButton(onClick = XboxWirelessDriver::stop) { Text("Stop", color = theme.accent) }
+        }
     }
 }
 

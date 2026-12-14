@@ -57,6 +57,9 @@ android {
         compose = true
         aidl = true
     }
+
+    // Android only executes app binaries from its installed, extracted native library directory.
+    packaging.jniLibs.useLegacyPackaging = true
 }
 
 dependencies {

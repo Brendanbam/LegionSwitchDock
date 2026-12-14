@@ -32,6 +32,13 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Build the Xbox adapter preview driver (ARM64)
+        run: |
+          sdkmanager 'ndk;27.2.12479018'
+          export XOW_CXX="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
+          export XOW_CXXFLAGS="-static-libstdc++ -Wl,-z,max-page-size=16384"
+          bash hardware/xow-android/build.sh app/src/main/jniLibs/arm64-v8a/libxow_adapter.so
+
       - name: Build Debug APK
         # Stay above earlier stable builds and the Nature Glass preview (2,000,101)
         # so Android can install this update over either one.
