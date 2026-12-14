@@ -4,7 +4,7 @@ set -euo pipefail
 output="$(realpath -m "${1:-FW_ACC_00U.bin}")"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
-url=https://download.windowsupdate.com/c/msdownload/update/driver/drvs/2017/07/1cd6a87c-623f-4407-a52d-c31be49e925c_e19f60808bdcbfbd3c3df6be3e71ffc52e43261e.cab
+url=https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2017/07/1cd6a87c-623f-4407-a52d-c31be49e925c_e19f60808bdcbfbd3c3df6be3e71ffc52e43261e.cab
 curl --fail --silent --show-error --location "$url" -o "$scratch/driver.cab"
 cabextract -q -d "$scratch" -F FW_ACC_00U.bin "$scratch/driver.cab"
 (
