@@ -177,7 +177,7 @@ internal object XboxWirelessDriver {
                 val intf = (0 until device.interfaceCount).map(device::getInterface).firstOrNull { it.id == 0 }
                     ?: error("No Xbox adapter USB interface found")
                 val connection = usb.openDevice(device) ?: error("Could not open the Xbox adapter")
-                connection.use {
+                try {
                     check(connection.claimInterface(intf, true)) { "Could not claim the Xbox adapter USB interface" }
                     try {
                         val socketName = "legion-xow-${UUID.randomUUID()}"
@@ -242,6 +242,8 @@ internal object XboxWirelessDriver {
                     } finally {
                         runCatching { connection.releaseInterface(intf) }
                     }
+                } finally {
+                    connection.close()
                 }
             } catch (error: Exception) {
                 if (!stopped) update(if (error is java.io.EOFException) "Xbox adapter driver disconnected" else error.message ?: "Xbox adapter driver stopped")
